@@ -2,25 +2,35 @@
 
 **Make the invisible work visible.**
 
-OpsSignal is a lightweight operational clarity workspace for small teams. It captures the rework, manual workarounds, handoff gaps, waiting, and knowledge gaps that quietly consume time.
+OpsSignal is an operational clarity workspace for teams. It helps people capture the rework, manual workarounds, handoff gaps, waiting, and knowledge gaps that quietly consume time.
 
-## MVP features
-- Signal board with seeded example signals
-- Capture new work signals with category and estimated weekly time impact
-- Search and filter signals
-- Resolve signals as the team addresses them
-- Live summary metrics and CSV export
-- Responsive layout for desktop and mobile
+## Current capabilities
+- Signal board with search, filters, status tracking, and time-impact summaries
+- Capture operational friction with category and estimated weekly hours
+- Resolve signals and export a CSV snapshot
+- Responsive desktop and mobile interface
+- Optional PostgreSQL-backed accounts and private signal records
+- Password hashing with bcrypt, server-side sessions, HttpOnly cookies, login rate limiting, parameterized SQL, and per-user data ownership
 - Health endpoint at `/health`
 
-## Run locally
+## Local demo
+Without `DATABASE_URL`, the app runs in browser-local demo mode:
 ```powershell
+npm install
 npm start
 ```
-Open http://localhost:3000.
+Open http://localhost:3000. Demo records are stored in that browser only.
 
-## Deploy
-Designed for Railway. Railway provides the `PORT` environment variable; the server binds to `0.0.0.0`.
+## Enable shared persistent accounts
+Set these environment variables on the server:
+- `DATABASE_URL`: PostgreSQL connection string
+- `SESSION_SECRET`: long, random secret (keep private)
+- `NODE_ENV=production`
 
-## Data note
-This first demo stores user-created signals in the current browser using localStorage. Data does not sync across browsers or teammates and is not a production multi-user database yet. Use sample or non-sensitive information only.
+The server creates the required tables and index on startup. With a database configured, users register and sign in, and signals are stored per account in PostgreSQL. The browser switches to the account flow automatically.
+
+## Deployment
+Designed for Railway. The app reads Railway's `PORT` and binds to `0.0.0.0`. Configure the database and session secret before enabling persistent accounts.
+
+## Data and security
+Never enter confidential customer, employee, or regulated information until your deployment has been reviewed for your organization's security and privacy requirements. The first version provides account-level separation, not organization/team roles, SSO, audit exports, or enterprise compliance controls.
