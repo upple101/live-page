@@ -122,8 +122,14 @@ app.post("/api/auth/register", requireDatabase, authLimiter, async (req, res, ne
       "INSERT INTO users(id, display_name, email, password_hash) VALUES($1,$2,$3,$4) RETURNING id, display_name, email",
       [id, displayName, email, passwordHash]
     );
-    req.session.userId = result.rows[0].id;
-    res.status(201).json({ user: safeUser(result.rows[0]) });
+    req.session.regenerate(error => {
+      if (error) return next(error);
+      req.session.userId = result.rows[0].id;
+      req.session.save(error => {
+        if (error) return next(error);
+        res.status(201).json({ user: safeUser(result.rows[0]) });
+      });
+    });
   } catch (error) {
     if (error.code === "23505") return res.status(409).json({ error: "An account with that email already exists." });
     next(error);
@@ -136,8 +142,14 @@ app.post("/api/auth/login", requireDatabase, authLimiter, async (req, res, next)
     const result = await pool.query("SELECT id, display_name, email, password_hash FROM users WHERE email = $1", [email]);
     const user = result.rows[0];
     if (!user || !(await bcrypt.compare(password, user.password_hash))) return res.status(401).json({ error: "Email or password is incorrect." });
-    req.session.userId = user.id;
-    res.json({ user: safeUser(user) });
+    req.session.regenerate(error => {
+      if (error) return next(error);
+      req.session.userId = user.id;
+      req.session.save(error => {
+        if (error) return next(error);
+        res.json({ user: safeUser(user) });
+      });
+    });
   } catch (error) { next(error); }
 });
 app.get("/api/auth/me", requireDatabase, requireAuth, async (req, res, next) => {
