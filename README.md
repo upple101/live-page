@@ -4,6 +4,11 @@
 
 OpsSignal is an operational clarity workspace for teams. It helps people capture the rework, manual workarounds, handoff gaps, waiting, and knowledge gaps that quietly consume time.
 
+## Plans and early access
+- Public pricing page at `/pricing.html`.
+- Free account-level workspace is available now.
+- Proposed OpsSignal Plus price: CAD $12/month; paid checkout is not enabled yet. No payment details are collected until a secure payment provider is configured.
+
 ## Current capabilities
 - Signal board with search, filters, status tracking, and time-impact summaries
 - Capture operational friction with category and estimated weekly hours
