@@ -23,6 +23,52 @@ const pool = databaseUrl ? new Pool({
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 app.use(helmet({ contentSecurityPolicy: false }));
+
+// Stripe webhooks must receive the untouched request body for signature verification.
+app.post("/api/stripe/webhook", express.raw({ type: "application/json", limit: "1mb" }), async (req, res) => {
+  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  const signature = req.get("stripe-signature") || "";
+  if (!secret) return res.status(503).send("Webhook is not configured.");
+  const parts = Object.fromEntries(signature.split(",").map(part => part.split("=").map(v => v.trim())));
+  const timestamp = parts.t;
+  const received = parts.v1;
+  if (!timestamp || !received || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return res.status(400).send("Invalid webhook signature.");
+  const expected = crypto.createHmac("sha256", secret).update(timestamp + "." + req.body.toString("utf8")).digest("hex");
+  const a = Buffer.from(expected, "hex");
+  const b = Buffer.from(received, "hex");
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return res.status(400).send("Invalid webhook signature.");
+  if (!pool) return res.status(503).send("Database unavailable.");
+  try {
+    const event = JSON.parse(req.body.toString("utf8"));
+    const inserted = await pool.query("INSERT INTO stripe_events(event_id) VALUES($1) ON CONFLICT DO NOTHING RETURNING event_id", [event.id]);
+    if (!inserted.rowCount) return res.json({ received: true, duplicate: true });
+    const obj = event.data && event.data.object || {};
+    if (event.type === "checkout.session.completed" && obj.mode === "subscription") {
+      const userId = obj.metadata && obj.metadata.user_id || obj.client_reference_id;
+      if (userId) await pool.query(
+        "UPDATE users SET stripe_customer_id=$1, stripe_subscription_id=$2, subscription_status='incomplete' WHERE id=$3",
+        [typeof obj.customer === "string" ? obj.customer : obj.customer && obj.customer.id, typeof obj.subscription === "string" ? obj.subscription : obj.subscription && obj.subscription.id, userId]
+      );
+    } else if (event.type.startsWith("customer.subscription.")) {
+      const userId = obj.metadata && obj.metadata.user_id;
+      if (userId) await pool.query(
+        "UPDATE users SET stripe_customer_id=$1, stripe_subscription_id=$2, subscription_status=$3 WHERE id=$4",
+        [typeof obj.customer === "string" ? obj.customer : obj.customer && obj.customer.id, obj.id, obj.status || "unknown", userId]
+      );
+    } else if (event.type === "invoice.payment_failed" || event.type === "invoice.paid") {
+      const subscriptionId = typeof obj.subscription === "string" ? obj.subscription : obj.subscription && obj.subscription.id;
+      if (subscriptionId) await pool.query(
+        "UPDATE users SET subscription_status=$1 WHERE stripe_subscription_id=$2",
+        [event.type === "invoice.paid" ? "active" : "past_due", subscriptionId]
+      );
+    }
+    res.json({ received: true });
+  } catch (error) {
+    console.error("Stripe webhook processing failed:", error.message);
+    res.status(500).send("Webhook processing failed.");
+  }
+});
+
 app.use(express.json({ limit: "20kb" }));
 
 if (pool) {
@@ -56,7 +102,17 @@ async function initializeDatabase() {
       display_name VARCHAR(80) NOT NULL,
       email VARCHAR(254) NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
+      stripe_customer_id TEXT,
+      stripe_subscription_id TEXT,
+      subscription_status TEXT NOT NULL DEFAULT 'free',
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS stripe_customer_id TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS stripe_subscription_id TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_status TEXT NOT NULL DEFAULT 'free';
+    CREATE TABLE IF NOT EXISTS stripe_events (
+      event_id TEXT PRIMARY KEY,
+      received_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     CREATE TABLE IF NOT EXISTS signals (
       id UUID PRIMARY KEY,
@@ -165,6 +221,67 @@ app.post("/api/auth/logout", requireDatabase, requireAuth, (req, res) => {
     res.clearCookie("opssignal.sid", { httpOnly: true, secure: production, sameSite: "lax" });
     res.json({ ok: true });
   });
+});
+
+
+// Stripe Billing: hosted Checkout and Customer Portal. Secrets are read only from Railway variables.
+async function stripeRequest(endpoint, form, idempotencyKey) {
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key) throw new Error("Stripe billing is not configured yet.");
+  const response = await fetch("https://api.stripe.com/v1/" + endpoint, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + key,
+      "Content-Type": "application/x-www-form-urlencoded",
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {})
+    },
+    body: new URLSearchParams(form)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    console.error("Stripe API request failed:", data.error && data.error.type || response.status);
+    throw new Error("Stripe could not start billing. Please try again.");
+  }
+  return data;
+}
+app.get("/api/billing/status", requireDatabase, requireAuth, async (req, res, next) => {
+  try {
+    const result = await pool.query("SELECT subscription_status FROM users WHERE id=$1", [req.session.userId]);
+    res.set("Cache-Control", "no-store").json({ status: result.rows[0]?.subscription_status || "free" });
+  } catch (error) { next(error); }
+});
+app.post("/api/billing/checkout", requireDatabase, requireAuth, async (req, res, next) => {
+  try {
+    if (!process.env.STRIPE_PRICE_ID || !process.env.PUBLIC_APP_URL) return res.status(503).json({ error: "Paid checkout is not configured yet." });
+    const result = await pool.query("SELECT id, email, stripe_customer_id FROM users WHERE id=$1", [req.session.userId]);
+    const user = result.rows[0];
+    if (!user) return res.status(401).json({ error: "Please sign in again." });
+    const base = process.env.PUBLIC_APP_URL.replace(/\/$/, "");
+    const form = {
+      mode: "subscription",
+      "line_items[0][price]": process.env.STRIPE_PRICE_ID,
+      "line_items[0][quantity]": "1",
+      success_url: base + "/?billing=success",
+      cancel_url: base + "/pricing.html?billing=cancelled",
+      client_reference_id: user.id,
+      "metadata[user_id]": user.id,
+      "subscription_data[metadata][user_id]": user.id
+    };
+    if (user.stripe_customer_id) form.customer = user.stripe_customer_id;
+    else form.customer_email = user.email;
+    const checkout = await stripeRequest("checkout/sessions", form, crypto.randomUUID());
+    res.json({ url: checkout.url });
+  } catch (error) { next(error); }
+});
+app.post("/api/billing/portal", requireDatabase, requireAuth, async (req, res, next) => {
+  try {
+    const result = await pool.query("SELECT stripe_customer_id FROM users WHERE id=$1", [req.session.userId]);
+    const customer = result.rows[0]?.stripe_customer_id;
+    if (!customer) return res.status(400).json({ error: "No billing account is linked yet." });
+    const base = (process.env.PUBLIC_APP_URL || "").replace(/\/$/, "");
+    const portal = await stripeRequest("billing_portal/sessions", { customer, return_url: base + "/pricing.html" }, crypto.randomUUID());
+    res.json({ url: portal.url });
+  } catch (error) { next(error); }
 });
 
 app.get("/api/signals", requireDatabase, requireAuth, async (req, res, next) => {
