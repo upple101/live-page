@@ -105,11 +105,21 @@ function showAuth(){
       await loadRemoteSignals();
       gate.remove();
       showAccount();
+      await maybeStartCheckout();
     }catch(error){gate.querySelector("#authError").textContent=error.message||"Could not sign in."}
     finally{submit.disabled=false;mode()}
   });
   mode();
   gate.querySelector("#authEmail").focus();
+}
+async function maybeStartCheckout(){
+  if(new URLSearchParams(location.search).get("upgrade")!=="1")return;
+  history.replaceState({}, "", location.pathname);
+  try{
+    const data=await apiRequest("/api/billing/checkout",{method:"POST"});
+    if(data.url)location.href=data.url;
+    else showToast("Checkout is not ready yet.");
+  }catch(error){showToast(error.message||"Could not start checkout.");}
 }
 function showAccount(){
   if(currentUser){
