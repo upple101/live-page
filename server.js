@@ -40,8 +40,8 @@ app.post("/api/stripe/webhook", express.raw({ type: "application/json", limit: "
   if (!pool) return res.status(503).send("Database unavailable.");
   try {
     const event = JSON.parse(req.body.toString("utf8"));
-    const inserted = await pool.query("INSERT INTO stripe_events(event_id) VALUES($1) ON CONFLICT DO NOTHING RETURNING event_id", [event.id]);
-    if (!inserted.rowCount) return res.json({ received: true, duplicate: true });
+    const prior = await pool.query("SELECT event_id FROM stripe_events WHERE event_id=$1", [event.id]);
+    if (prior.rowCount) return res.json({ received: true, duplicate: true });
     const obj = event.data && event.data.object || {};
     if (event.type === "checkout.session.completed" && obj.mode === "subscription") {
       const userId = obj.metadata && obj.metadata.user_id || obj.client_reference_id;
@@ -62,6 +62,7 @@ app.post("/api/stripe/webhook", express.raw({ type: "application/json", limit: "
         [event.type === "invoice.paid" ? "active" : "past_due", subscriptionId]
       );
     }
+    await pool.query("INSERT INTO stripe_events(event_id) VALUES($1) ON CONFLICT DO NOTHING", [event.id]);
     res.json({ received: true });
   } catch (error) {
     console.error("Stripe webhook processing failed:", error.message);
