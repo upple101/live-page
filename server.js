@@ -46,7 +46,7 @@ app.post("/api/stripe/webhook", express.raw({ type: "application/json", limit: "
     if (event.type === "checkout.session.completed" && obj.mode === "subscription") {
       const userId = obj.metadata && obj.metadata.user_id || obj.client_reference_id;
       if (userId) await pool.query(
-        "UPDATE users SET stripe_customer_id=$1, stripe_subscription_id=$2, subscription_status='incomplete' WHERE id=$3",
+        "UPDATE users SET stripe_customer_id=$1, stripe_subscription_id=$2 WHERE id=$3",
         [typeof obj.customer === "string" ? obj.customer : obj.customer && obj.customer.id, typeof obj.subscription === "string" ? obj.subscription : obj.subscription && obj.subscription.id, userId]
       );
     } else if (event.type.startsWith("customer.subscription.")) {
