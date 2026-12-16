@@ -27,7 +27,7 @@
 <label class="wide">What is the problem?<textarea name="issue" required maxlength="1500" placeholder="Describe what is broken or what you'd like changed."></textarea></label>
 <div class="wide"><button class="button" type="submit">Email my quote request</button></div>
 </form>
-<div class="pay"><b>Contact:</b> upplria@gmail.com<br><b>Payment:</b> Interac e-Transfer to priyaupple@gmail.com after the agreed fix is completed. Please wait for a quote and confirmation before sending payment.</div>
+<div class="pay"><b>Contact:</b> uppleria@gmail.com<br><b>Payment:</b> Interac e-Transfer to priyaupple@gmail.com after the agreed fix is completed. Please wait for a quote and confirmation before sending payment.</div>
 </section>
 </main>
 <footer><span>Independent small website fixes · Canada</span><span>Clear quote before work begins</span></footer>
@@ -37,6 +37,6 @@ document.getElementById("requestForm").addEventListener("submit",function(e){
  e.preventDefault();const f=new FormData(this);
  const subject=encodeURIComponent("Website fix quote request");
  const body=encodeURIComponent("Name: "+f.get("name")+"\nEmail: "+f.get("email")+"\nWebsite: "+f.get("website")+"\n\nIssue:\n"+f.get("issue"));
- location.href="mailto:upplria@gmail.com?subject="+subject+"&body="+body;
+ location.href="mailto:uppleria@gmail.com?subject="+subject+"&body="+body;
 });
 </script></body></html>
