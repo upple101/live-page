@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#101b2d">
+<title>Private Enquiries | OpsSignal</title>
+<style>
+:root{--navy:#101b2d;--ink:#17263b;--muted:#718096;--line:#e7edf1;--paper:#f7f9fb;--teal:#63d6c0}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Arial,sans-serif}.wrap{max-width:1100px;margin:auto;padding:30px 22px}.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}.brand{font-weight:800;font-size:20px;color:var(--ink);text-decoration:none}.head a:last-child{color:#63758a;text-decoration:none;font-size:13px}.panel{background:#fff;border:1px solid var(--line);border-radius:13px;padding:24px;margin-bottom:18px}.panel h1{margin:0 0 8px;font-size:26px}.muted{color:var(--muted);font-size:13px;line-height:1.6}.auth{display:flex;gap:10px;margin-top:18px}.auth input{flex:1;min-width:0}.auth input,input,select{border:1px solid var(--line);border-radius:7px;padding:11px;font:13px Arial}.btn{border:0;border-radius:7px;padding:11px 16px;background:#173b43;color:#fff;font-weight:700;cursor:pointer}.btn:disabled{opacity:.5}.status{font-size:12px;color:#64748b;margin-top:12px}.summary{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}.pill{background:#f1f5f8;border-radius:20px;padding:8px 12px;font-size:12px}.list{display:grid;gap:12px}.item{background:#fff;border:1px solid var(--line);border-radius:11px;padding:18px}.top{display:flex;justify-content:space-between;gap:15px;align-items:flex-start}.top h2{font-size:16px;margin:0 0 6px}.meta{color:var(--muted);font-size:12px;line-height:1.6}.issue{white-space:pre-wrap;line-height:1.6;font-size:13px;margin:14px 0}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.actions select{min-width:145px}.url{overflow-wrap:anywhere}.empty{padding:35px;text-align:center;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:10px}.hidden{display:none!important}@media(max-width:600px){.auth{flex-direction:column}.top{flex-direction:column}.panel{padding:18px}}
+</style>
+</head>
+<body><main class="wrap">
+<header class="head"><a class="brand" href="/">opssignal · enquiries</a><a href="/website-fixes.html">View customer page ↗</a></header>
+<section class="panel" id="loginPanel"><h1>Private enquiry tracker</h1><p class="muted">Enter the private admin key configured in Railway. This page does not store the key permanently.</p><form class="auth" id="loginForm"><input id="adminKey" type="password" autocomplete="current-password" placeholder="Admin key" required><button class="btn">Open enquiries</button></form><p class="status" id="loginStatus" role="status"></p></section>
+<section id="dashboard" class="hidden"><div class="panel"><div class="top"><div><h1>Customer enquiries</h1><p class="muted">Review requests, reply by email, record quotes, and track each job through completion.</p></div><button class="btn" id="refreshBtn">Refresh</button></div><div class="summary" id="summary"></div><div class="actions"><select id="filter"><option value="all">All requests</option><option value="new">New</option><option value="contacted">Contacted</option><option value="quoted">Quoted</option><option value="accepted">Accepted</option><option value="completed">Completed</option><option value="declined">Declined</option></select><button class="btn" id="logoutBtn">Lock dashboard</button></div><p class="status" id="loadStatus" role="status"></p></div><div class="list" id="requests"></div></section>
+</main>
+<script>
+let key="";
+let requests=[];
+const $=id=>document.getElementById(id);
+const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const labels={new:"New",contacted:"Contacted",quoted:"Quoted",accepted:"Accepted",completed:"Completed",declined:"Declined"};
+async function api(url,options={}){const r=await fetch(url,{...options,headers:{"Content-Type":"application/json","x-admin-key":key,...(options.headers||{})}});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||"Request failed.");return data}
+function date(value){return new Date(value).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}
+function render(){
+ const counts=Object.fromEntries(Object.keys(labels).map(s=>[s,requests.filter(r=>r.status===s).length]));
+ $("summary").innerHTML=Object.entries(counts).map(([s,n])=>'<span class="pill">'+labels[s]+': <b>'+n+'</b></span>').join("");
+ const filter=$("filter").value;
+ const shown=requests.filter(r=>filter==="all"||r.status===filter);
+ $("requests").innerHTML=shown.length?shown.map(r=>'<article class="item"><div class="top"><div><h2>'+escapeHtml(r.name)+' · '+escapeHtml(r.email)+'</h2><div class="meta">Received '+escapeHtml(date(r.createdAt))+'<br>Website: <a class="url" href="'+escapeHtml(r.website)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(r.website)+'</a></div></div><div class="actions"><select data-status="'+escapeHtml(r.id)+'">'+Object.entries(labels).map(([s,l])=>'<option value="'+s+'" '+(r.status===s?'selected':'')+'>'+l+'</option>').join("")+'</select></div></div><div class="issue">'+escapeHtml(r.issue)+'</div>'+(r.screenshotUrl?'<div class="meta">Screenshot: <a href="'+escapeHtml(r.screenshotUrl)+'" target="_blank" rel="noopener noreferrer">Open link</a></div>':'')+'</article>').join(""):'<div class="empty">No requests in this view yet.</div>';
+}
+async function load(){ $("loadStatus").textContent="Loading…";try{const data=await api("/api/website-fix-requests");requests=data.requests||[];render();$("loadStatus").textContent="Loaded "+requests.length+" request(s).";}catch(e){$("loadStatus").textContent=e.message;if(e.message.includes("Admin key"))lock();}}
+function lock(){key="";requests=[];$("dashboard").classList.add("hidden");$("loginPanel").classList.remove("hidden");$("adminKey").value="";}
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();key=$("adminKey").value;try{const data=await api("/api/website-fix-requests");requests=data.requests||[];$("loginPanel").classList.add("hidden");$("dashboard").classList.remove("hidden");render();$("loadStatus").textContent="Loaded "+requests.length+" request(s).";}catch(err){key="";$("loginStatus").textContent=err.message;}});
+$("requests").addEventListener("change",async e=>{const id=e.target.dataset.status;if(!id)return;try{await api("/api/website-fix-requests/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({status:e.target.value})});const item=requests.find(r=>r.id===id);if(item)item.status=e.target.value;render();}catch(err){$("loadStatus").textContent=err.message;load();}});
+$("refreshBtn").addEventListener("click",load);$("filter").addEventListener("change",render);$("logoutBtn").addEventListener("click",lock);
+</script></body></html>

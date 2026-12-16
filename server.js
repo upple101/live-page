@@ -129,6 +129,19 @@ async function initializeDatabase() {
       CONSTRAINT signals_status_check CHECK (status IN ('open','watching','resolved'))
     );
     CREATE INDEX IF NOT EXISTS signals_user_created_idx ON signals(user_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS website_fix_requests (
+      id UUID PRIMARY KEY,
+      name VARCHAR(80) NOT NULL,
+      email VARCHAR(254) NOT NULL,
+      website TEXT NOT NULL,
+      issue TEXT NOT NULL,
+      screenshot_url TEXT NOT NULL DEFAULT '',
+      status VARCHAR(16) NOT NULL DEFAULT 'new'
+        CHECK (status IN ('new','contacted','quoted','accepted','completed','declined')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS website_fix_requests_created_idx ON website_fix_requests(created_at DESC);
   `);
 }
 
@@ -164,6 +177,62 @@ app.get("/health", async (req, res) => {
   res.set("Cache-Control", "no-store").json({ status: database === "unavailable" ? "degraded" : "ok", app: "OpsSignal", database });
 });
 app.get("/api/status", (req, res) => res.set("Cache-Control", "no-store").json({ databaseConfigured: Boolean(pool) }));
+
+const requestLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: "draft-8", legacyHeaders: false });
+const requestStatuses = new Set(["new", "contacted", "quoted", "accepted", "completed", "declined"]);
+function requireOpsAdmin(req, res, next) {
+  const configured = process.env.OPSSIGNAL_ADMIN_KEY || "";
+  const supplied = req.get("x-admin-key") || "";
+  if (!configured) return res.status(503).json({ error: "The private enquiry dashboard is not configured yet." });
+  const a = Buffer.from(configured);
+  const b = Buffer.from(supplied);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return res.status(401).json({ error: "Admin key is incorrect." });
+  next();
+}
+function validHttpUrl(value) {
+  try { const parsed = new URL(value); return parsed.protocol === "http:" || parsed.protocol === "https:"; }
+  catch { return false; }
+}
+app.post("/api/website-fix-requests", requireDatabase, requestLimiter, async (req, res, next) => {
+  try {
+    if (String(req.body.company || "").trim()) return res.status(400).json({ error: "Request could not be accepted." });
+    const name = String(req.body.name || "").trim();
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const website = String(req.body.website || "").trim();
+    const issue = String(req.body.issue || "").trim();
+    const screenshotUrl = String(req.body.screenshotUrl || "").trim();
+    if (name.length < 2 || name.length > 80) return res.status(400).json({ error: "Enter a name between 2 and 80 characters." });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return res.status(400).json({ error: "Enter a valid email address." });
+    if (!validHttpUrl(website) || website.length > 2048) return res.status(400).json({ error: "Enter a valid website URL beginning with http:// or https://." });
+    if (issue.length < 10 || issue.length > 1500) return res.status(400).json({ error: "Describe the issue in at least 10 characters (maximum 1,500)." });
+    if (screenshotUrl && (!validHttpUrl(screenshotUrl) || screenshotUrl.length > 2048)) return res.status(400).json({ error: "Screenshot link must be a valid http or https URL." });
+    const result = await pool.query(
+      "INSERT INTO website_fix_requests(id,name,email,website,issue,screenshot_url) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,created_at",
+      [crypto.randomUUID(), name, email, website, issue, screenshotUrl]
+    );
+    res.status(201).json({ ok: true, requestId: result.rows[0].id, receivedAt: result.rows[0].created_at });
+  } catch (error) { next(error); }
+});
+app.get("/api/website-fix-requests", requireDatabase, requireOpsAdmin, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      "SELECT id,name,email,website,issue,screenshot_url AS \"screenshotUrl\",status,created_at AS \"createdAt\",updated_at AS \"updatedAt\" FROM website_fix_requests ORDER BY created_at DESC LIMIT 200"
+    );
+    res.set("Cache-Control", "no-store").json({ requests: result.rows });
+  } catch (error) { next(error); }
+});
+app.patch("/api/website-fix-requests/:id", requireDatabase, requireOpsAdmin, async (req, res, next) => {
+  try {
+    const status = String(req.body.status || "");
+    if (!requestStatuses.has(status)) return res.status(400).json({ error: "Choose a valid request status." });
+    const result = await pool.query(
+      "UPDATE website_fix_requests SET status=$1,updated_at=NOW() WHERE id=$2 RETURNING id,status,updated_at AS \"updatedAt\"",
+      [status, req.params.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: "Request not found." });
+    res.json({ request: result.rows[0] });
+  } catch (error) { next(error); }
+});
 
 app.post("/api/auth/register", requireDatabase, authLimiter, async (req, res, next) => {
   try {
