@@ -202,7 +202,7 @@ app.post("/api/website-fix-requests", requireDatabase, requestLimiter, async (re
     const issue = String(req.body.issue || "").trim();
     const screenshotUrl = String(req.body.screenshotUrl || "").trim();
     if (name.length < 2 || name.length > 80) return res.status(400).json({ error: "Enter a name between 2 and 80 characters." });
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) return res.status(400).json({ error: "Enter a valid email address." });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return res.status(400).json({ error: "Enter a valid email address." });
     if (!validHttpUrl(website) || website.length > 2048) return res.status(400).json({ error: "Enter a valid website URL beginning with http:// or https://." });
     if (issue.length < 10 || issue.length > 1500) return res.status(400).json({ error: "Describe the issue in at least 10 characters (maximum 1,500)." });
     if (screenshotUrl && (!validHttpUrl(screenshotUrl) || screenshotUrl.length > 2048)) return res.status(400).json({ error: "Screenshot link must be a valid http or https URL." });
