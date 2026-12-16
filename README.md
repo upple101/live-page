@@ -37,5 +37,18 @@ The server creates the required tables and index on startup. With a database con
 ## Deployment
 Designed for Railway. The app reads Railway's `PORT` and binds to `0.0.0.0`. Configure the database and session secret before enabling persistent accounts.
 
+## Stripe billing setup (test mode first)
+
+Paid checkout is implemented with Stripe-hosted Checkout in subscription mode and a hosted Customer Portal. It remains disabled until the Stripe credentials and webhook are configured on the Railway `opssignal-web` service.
+
+Set these Railway variables without committing secrets:
+- `STRIPE_SECRET_KEY`: restricted Stripe test-mode API key
+- `STRIPE_PRICE_ID`: recurring CAD $12/month Price ID
+- `STRIPE_PRODUCT_ID`: Plus Product ID (reference/documentation)
+- `STRIPE_WEBHOOK_SECRET`: signing secret for the webhook endpoint
+- `PUBLIC_APP_URL`: the deployed OpsSignal base URL
+
+Configure the Stripe webhook destination as `/api/stripe/webhook` and subscribe it to `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, and `invoice.payment_failed`. Test the complete signup, checkout, cancellation, and failed-payment lifecycle in Stripe test mode before enabling live keys.
+
 ## Data and security
 Never enter confidential customer, employee, or regulated information until your deployment has been reviewed for your organization's security and privacy requirements. The first version provides account-level separation, not organization/team roles, SSO, audit exports, or enterprise compliance controls.
