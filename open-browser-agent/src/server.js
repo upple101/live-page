@@ -123,7 +123,7 @@ async function getBrowser() {
 const DASHBOARD_PASSWORD = process.env.DASHBOARD_PASSWORD;
 const dashboardSessions = new Map();
 const loginAttempts = new Map();
-const DASHBOARD_HTML = String.raw\`<!doctype html>
+const DASHBOARD_HTML = String.raw`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Open Browser Agent</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1020;--panel:#141c30;--line:#26334e;--muted:#9ba9c2;--text:#edf3ff;--accent:#7c9cff;--good:#62d6a5}
@@ -173,7 +173,7 @@ $('fillLabel').onclick=()=>act(()=>api('fill',{target:$('fillTarget').value,valu
 $('fillCss').onclick=()=>act(()=>api('fill',{target:$('fillTarget').value,value:$('fillValue').value,by:'css'}));
 $('press').onclick=()=>act(()=>api('press',{key:$('key').value}));
 (async()=>{try{const s=await api('status');showApp();if(s.active){enabled(true);await snapshot()}else enabled(false);setStatus('Ready')}catch{showLogin();setStatus('Sign in required')}})();
-</script></body></html>\`;
+</script></body></html>`;
 function sendJson(res,status,data,extra={}){res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store",...extra});res.end(JSON.stringify(data));}
 function readBody(req){return new Promise((resolve,reject)=>{let raw="";req.on("data",chunk=>{raw+=chunk;if(raw.length>20000){reject(new Error("Request too large"));req.destroy();}});req.on("end",()=>{try{resolve(raw?JSON.parse(raw):{});}catch{reject(new Error("Invalid JSON"));}});req.on("error",reject);});}
 function cookieToken(req){const cookies=(req.headers.cookie||"").split(";").map(v=>v.trim());const entry=cookies.find(v=>v.startsWith("oba_session="));return entry?decodeURIComponent(entry.slice("oba_session=".length)):null;}
