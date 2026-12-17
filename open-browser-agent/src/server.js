@@ -18,7 +18,7 @@ const MAX_SESSIONS = 3;
 const MAX_PAGES_PER_SESSION = 5;
 
 function authorized(req) {
-  const supplied = req.headers.authorization?.replace(/^Bearer\\s+/i, "") || "";
+  const supplied = req.headers.authorization?.replace(/^Bearer\s+/i, "") || "";
   const a = Buffer.from(supplied), b = Buffer.from(API_KEY);
   return a.length === b.length && timingSafeEqual(a, b);
 }
