@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: open-browser-agent
+    runtime: docker
+    plan: free
+    rootDir: open-browser-agent
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: MCP_API_KEY
+        generateValue: true
+      - key: DASHBOARD_PASSWORD
+        generateValue: true
