@@ -18,7 +18,7 @@ const timeoutMs = 45000;
 const equal = (a,b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && Buffer.from(a).equals(Buffer.from(b));
 
 function authMcp(req,res,next) {
-  const token = req.query.token || req.headers.authorization?.replace(/^Bearer\\s+/i,'');
+  const token = req.query.token || req.headers.authorization?.replace(/^Bearer\s+/i,'');
   if (!equal(token,MCP_KEY)) return res.status(401).json({error:'Unauthorized'});
   next();
 }
