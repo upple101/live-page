@@ -184,7 +184,7 @@ async function dashboardRoute(req,res){
  if(path==="/api/login"&&req.method==="POST"){
   const ip=req.socket.remoteAddress||"unknown";const now=Date.now();const a=loginAttempts.get(ip)||{count:0,at:now};if(now-a.at>600000){a.count=0;a.at=now;}if(a.count>=10)return sendJson(res,429,{error:"Too many attempts. Wait 10 minutes."});
   const body=await readBody(req);if(!DASHBOARD_PASSWORD||body.password!==DASHBOARD_PASSWORD){a.count++;loginAttempts.set(ip,a);return sendJson(res,401,{error:"Incorrect passcode."});}
-  loginAttempts.delete(ip);const token=randomUUID()+randomUUID();dashboardSessions.set(token,{browserSessionId:null,createdAt:now});return sendJson(res,200,{ok:true},{ "set-cookie":\`oba_session=\${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=28800\`});
+  loginAttempts.delete(ip);const token=randomUUID()+randomUUID();dashboardSessions.set(token,{browserSessionId:null,createdAt:now});return sendJson(res,200,{ok:true},{ "set-cookie":`oba_session=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=28800`});
  }
  const token=cookieToken(req);const user=dashboardUser(req);
  if(path==="/api/status"&&req.method==="GET")return sendJson(res,200,{authenticated:!!user,active:!!(user?.browserSessionId&&sessions.has(user.browserSessionId))});
