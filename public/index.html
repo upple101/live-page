@@ -2,67 +2,115 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101b2d">
-  <meta name="description" content="See the work your systems don't. OpsSignal makes hidden work, blockers, and handoff gaps visible.">
-  <title>OpsSignal — Make the invisible visible</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102d35">
+  <meta name="description" content="OpsSignal helps you surface operational friction, prioritize fixes, and recover wasted time.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="OpsSignal">
+  <title>OpsSignal — Turn friction into progress</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="icon" href="/icons/icon-192.png" type="image/png">
+  <link rel="stylesheet" href="/styles.css?v=2">
 </head>
 <body>
-  <div class="app-shell">
-    <aside class="sidebar">
-      <a class="brand" href="#"><span class="brand-mark"><i></i><i></i><i></i></span><span>opssignal</span></a>
-      <div class="workspace-label">WORKSPACE</div>
-      <button class="workspace-switch"><span class="workspace-avatar">N</span><span><b>Northstar Studio</b><small>Starter workspace</small></span><span class="chevron">⌄</span></button>
-      <div class="nav-label">OVERVIEW</div>
-      <nav>
-        <a class="nav-item active" href="#overview"><span class="nav-icon">◫</span> Signal board</a>
-        <a class="nav-item" href="#signals"><span class="nav-icon">⌁</span> All signals <span class="nav-count" id="navCount">8</span></a>
-        <a class="nav-item" href="#patterns"><span class="nav-icon">◎</span> Patterns</a>
-      </nav>
-      <div class="sidebar-bottom">
-        <div class="tip-card"><div class="tip-icon">✳</div><b>Small work adds up.</b><p>Capture the little things that slow good teams down.</p></div>
-        <div class="profile"><div class="profile-avatar">Y</div><div><b>Your workspace</b><small>Local demo</small></div><span class="dots">···</span></div>
-      </div>
-    </aside>
-
-    <main class="main">
-      <header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <b>Signal board</b></div><div class="top-actions"><a href="/pricing.html" style="color:#4a9d8c;text-decoration:none;font-size:11px;font-weight:700">Pricing</a><a href="/website-fixes.html" style="color:#4a9d8c;text-decoration:none;font-size:11px;font-weight:700">Website fixes</a><span class="live-dot"></span><span class="saved-label">Saved in this browser</span><button class="icon-button" id="exportBtn" title="Export signals">↧</button><button class="avatar-small">Y</button></div></header>
-      <section class="content" id="overview">
-        <div class="eyebrow"><span class="eyebrow-line"></span> OPERATIONAL CLARITY</div>
-        <div class="hero-row"><div><h1>See the work<br><em>your systems don't.</em></h1><p class="hero-copy">The follow-ups, workarounds, and handoff gaps that quietly drain your team's momentum — all in one place.</p></div><button class="primary-button" id="openModal"><span>＋</span> Capture a signal</button></div>
-
-        <div class="metric-grid">
-          <article class="metric-card"><div class="metric-top"><span>Open signals</span><span class="metric-symbol amber">◌</span></div><div class="metric-value" id="openMetric">06</div><div class="metric-foot"><span class="status-dot amber-dot"></span> Needs a closer look</div></article>
-          <article class="metric-card"><div class="metric-top"><span>Recurring friction</span><span class="metric-symbol violet">↻</span></div><div class="metric-value" id="recurringMetric">03</div><div class="metric-foot">Patterns appearing more than once</div></article>
-          <article class="metric-card"><div class="metric-top"><span>Time at risk</span><span class="metric-symbol blue">◷</span></div><div class="metric-value"><span id="hoursMetric">4.5</span><small> hrs</small></div><div class="metric-foot">Estimated weekly team impact</div></article>
-          <article class="metric-card"><div class="metric-top"><span>Resolved this week</span><span class="metric-symbol green">✓</span></div><div class="metric-value" id="resolvedMetric">02</div><div class="metric-foot"><span class="positive">Momentum is measurable</span></div></article>
+  <div id="loadingScreen" class="loading-screen" role="status"><span class="brand-mark"><i></i><i></i><i></i></span><p>Opening OpsSignal…</p></div>
+  <main id="welcome" class="welcome" hidden>
+    <header class="welcome-nav">
+      <a class="brand" href="/"><span class="brand-mark"><i></i><i></i><i></i></span>opssignal</a>
+      <nav aria-label="Product"><a href="/pricing.html">Plans</a><a href="/website-fixes.html">Website fixes</a><button type="button" class="plain-button install-trigger">Install app</button></nav>
+    </header>
+    <div class="welcome-grid">
+      <section class="welcome-story">
+        <h1>Make wasted time<br> <span>work for you.</span></h1>
+        <p class="welcome-copy">Capture the tasks, blockers and workarounds that quietly cost you hours. See what to fix first and track your progress in one private workspace.</p>
+        <div class="preview-card" aria-label="Example dashboard">
+          <p class="preview-label">Example workspace</p>
+          <div class="preview-top"><div><span>Weekly time at risk</span><strong>6.5 <small>hrs</small></strong></div><div class="preview-spark"><i></i><i></i><i></i><i></i><i></i></div></div>
+          <div class="preview-item"><span class="mini-icon">↻</span><span><b>Duplicate data entry</b><small>Rework · 2 hours / week</small></span><span class="state-pill state-open">Open</span></div>
+          <div class="preview-item"><span class="mini-icon">✓</span><span><b>Documented approval steps</b><small>Handoff gap</small></span><span class="state-pill state-resolved">Resolved</span></div>
         </div>
-
-        <div class="section-heading" id="signals"><div><div class="section-kicker">THE SIGNAL BOARD</div><h2>What’s getting in the way?</h2><p>Real work. Small friction. Clear next steps.</p></div><div class="board-actions"><div class="search-wrap"><span>⌕</span><input id="searchInput" placeholder="Find a signal..." aria-label="Find a signal"></div><select id="filterSelect" aria-label="Filter signals"><option value="all">All signals</option><option value="open">Open</option><option value="watching">Watching</option><option value="resolved">Resolved</option></select></div></div>
-
-        <div class="signal-list" id="signalList"></div>
-        <div class="bottom-row" id="patterns"><div class="pattern-card"><div class="pattern-head"><div><div class="section-kicker">EMERGING PATTERN</div><h3>Context is getting lost at handoff.</h3></div><span class="pattern-badge">Worth a look</span></div><p>Several signals point to information being repeated, re-requested, or reconstructed when work moves between people.</p><div class="pattern-meta"><span>↗ 3 related signals</span><span>Suggested focus: handoff notes</span></div></div><div class="prompt-card"><span class="prompt-spark">✳</span><div class="section-kicker">A BETTER QUESTION</div><h3>What did the team do twice this week?</h3><p>Repeated effort is often the first clue that a process needs attention.</p><button id="promptCapture">Capture a repeat task <span>→</span></button></div></div>
-        <footer><span>OPSSIGNAL <span class="footer-dot">•</span> MAKE THE INVISIBLE VISIBLE</span><span>Demo workspace · Your data stays in this browser</span></footer>
+        <ul class="benefit-list"><li>Private workspace across devices</li><li>Prioritize issues by estimated hours lost</li><li>Install on your phone or computer</li></ul>
+      </section>
+      <section id="authCard" class="auth-card" aria-labelledby="authTitle">
+        <h2 id="authTitle">Create your free workspace.</h2>
+        <p id="authDescription">Start capturing the friction in your day.</p>
+        <form id="authForm">
+          <div id="nameField"><label for="authName">Your name</label><input id="authName" maxlength="80" autocomplete="name" placeholder="Your name" required></div>
+          <label for="authEmail">Email address</label><input id="authEmail" type="email" autocomplete="email" required placeholder="you@example.com">
+          <label for="authPassword">Password</label><input id="authPassword" type="password" minlength="10" maxlength="128" autocomplete="new-password" required placeholder="At least 10 characters">
+          <button class="primary-button auth-submit" id="authSubmit" type="submit">Create account <span>→</span></button>
+          <p class="auth-error" id="authError" role="alert"></p>
+        </form>
+        <button class="text-button auth-toggle" id="authToggle" type="button">Already have an account? Sign in</button>
+        <div class="auth-divider"></div>
+        <button class="secondary-button demo-button" id="tryDemo" type="button">Explore without an account</button>
+        <p class="auth-foot">No payment required to get started. Your account data stays private to your workspace.</p>
+      </section>
+    </div>
+  </main>
+  <div class="app-shell" id="workspace" hidden>
+    <aside class="sidebar">
+      <a class="brand" href="#overview"><span class="brand-mark"><i></i><i></i><i></i></span><span>opssignal</span></a>
+      <div class="workspace-switch"><span class="workspace-avatar" id="workspaceAvatar">O</span><span><b id="workspaceName">My workspace</b><small id="workspaceMode">Personal workspace</small></span></div>
+      <nav class="main-nav" aria-label="Workspace">
+        <a class="nav-item active" href="#overview"><span>◫</span>Overview</a>
+        <a class="nav-item" href="#signals"><span>≡</span>Signals <span class="nav-count" id="navCount">0</span></a>
+        <a class="nav-item" href="#patterns"><span>◎</span>Patterns</a>
+      </nav>
+      <div class="sidebar-bottom"><button type="button" class="side-button install-trigger">↓ Install OpsSignal</button><a href="/pricing.html">Plans</a><a href="/website-fixes.html">Website fixes</a><div class="profile"><div class="profile-avatar" id="profileAvatar">O</div><div><b id="profileName">My workspace</b><small id="profileDetail">Personal</small></div></div></div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <a class="mobile-brand brand" href="#overview"><span class="brand-mark"><i></i><i></i><i></i></span>opssignal</a>
+        <span class="breadcrumb">Workspace / <b>Overview</b></span>
+        <div class="top-actions"><span class="saved-label" id="savedLabel">Connecting…</span><button class="secondary-button install-trigger" type="button">Install app</button><button class="secondary-button" id="accountAction" type="button">Sign out</button></div>
+      </header>
+      <section class="content" id="overview">
+        <div class="hero-row"><div><p class="overline" id="workspaceGreeting">YOUR WORKSPACE</p><h1>Operational overview</h1><p class="hero-copy">Capture friction. Prioritize what matters. Make progress visible.</p></div><button class="primary-button" id="openModal"><span>＋</span> Capture a signal</button></div>
+        <div class="demo-notice" id="demoNotice" hidden>You're exploring sample data stored on this device. <button class="text-button" id="demoAccount">Create a free account</button> to keep a private workspace across devices.</div>
+        <div class="metric-grid">
+          <article class="metric-card"><span class="metric-label">Open signals</span><div class="metric-value" id="openMetric">0</div><p class="metric-foot">Need attention</p></article>
+          <article class="metric-card featured"><span class="metric-label">Time at risk</span><div class="metric-value"><span id="hoursMetric">0</span> <small>hrs/wk</small></div><p class="metric-foot">Estimated active friction</p></article>
+          <article class="metric-card"><span class="metric-label">Recurring categories</span><div class="metric-value" id="recurringMetric">0</div><p class="metric-foot">With multiple active signals</p></article>
+          <article class="metric-card"><span class="metric-label">Resolved signals</span><div class="metric-value" id="resolvedMetric">0</div><p class="metric-foot">All-time progress</p></article>
+        </div>
+        <section class="board" id="signals">
+          <div class="section-heading"><div><h2>Signal board</h2><p>Track the work that gets in your way.</p></div><button id="exportBtn" class="secondary-button" type="button">↓ Export CSV</button></div>
+          <div class="board-actions">
+            <div class="search-wrap"><label class="sr-only" for="searchInput">Search signals</label><span aria-hidden="true">⌕</span><input id="searchInput" type="search" placeholder="Search signals…"></div>
+            <select id="filterSelect" aria-label="Status filter"><option value="all">All statuses</option><option value="open">Open</option><option value="watching">Watching</option><option value="resolved">Resolved</option></select>
+            <select id="categoryFilter" aria-label="Category filter"><option value="all">All categories</option><option>Rework</option><option>Handoff gap</option><option>Manual workaround</option><option>Waiting / blocker</option><option>Knowledge gap</option></select>
+            <select id="sortSelect" aria-label="Sort signals"><option value="recent">Newest first</option><option value="impact">Highest impact</option><option value="title">Title A–Z</option></select>
+          </div>
+          <div class="list-summary" id="listSummary" aria-live="polite"></div>
+          <div class="signal-list" id="signalList"></div>
+        </section>
+        <section class="bottom-row" id="patterns">
+          <article class="pattern-card"><div class="section-heading"><div><h2>Where time goes</h2><p>Active estimated hours per week by category.</p></div></div><div id="patternList" class="pattern-list"></div><p class="recommendation" id="recommendation"></p></article>
+          <article class="prompt-card"><h2>One fewer repeat task.</h2><p>Think of something you did twice this week. Capture it, estimate the time it costs, and move it toward a fix.</p><button id="promptCapture" class="secondary-button">Capture a repeat task →</button></article>
+        </section>
+        <footer><span>OpsSignal</span><span id="footerStorage">Private workspace</span><a href="/pricing.html">Plans</a><a href="/website-fixes.html">Website fixes</a></footer>
       </section>
     </main>
+    <nav class="mobile-nav" aria-label="Mobile workspace"><a href="#overview" class="active"><span>◫</span>Overview</a><a href="#signals"><span>≡</span>Signals</a><button id="mobileCapture" type="button"><span>＋</span>Capture</button><a href="#patterns"><span>◎</span>Patterns</a></nav>
   </div>
-
   <div class="modal-backdrop" id="modalBackdrop" hidden>
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-      <div class="modal-head"><div><div class="section-kicker">ADD TO THE SIGNAL BOARD</div><h2 id="modalTitle">Capture the invisible work.</h2></div><button class="close-button" id="closeModal" aria-label="Close">×</button></div>
+      <div class="modal-head"><div><h2 id="modalTitle">Capture a signal</h2><p>Record a concrete obstacle and its estimated impact.</p></div><button class="close-button" id="closeModal" type="button" aria-label="Close">×</button></div>
       <form id="signalForm">
-        <label for="signalTitle">What happened?</label><input id="signalTitle" maxlength="90" placeholder="e.g. Re-entering the same client details" required>
-        <label for="signalDetail">A little context <span>Optional</span></label><textarea id="signalDetail" rows="3" maxlength="280" placeholder="What was the impact? Where did the work show up?"></textarea>
-        <div class="form-row"><div><label for="signalCategory">Type of friction</label><select id="signalCategory"><option>Rework</option><option>Handoff gap</option><option>Manual workaround</option><option>Waiting / blocker</option><option>Knowledge gap</option></select></div><div><label for="signalHours">Time impact (hrs/week)</label><input id="signalHours" type="number" min="0" max="100" step="0.25" value="0.5"></div></div>
-        <div class="modal-actions"><button type="button" class="secondary-button" id="cancelModal">Cancel</button><button class="primary-button" type="submit">Add signal <span>→</span></button></div>
+        <label for="signalTitle">What happened?</label><input id="signalTitle" maxlength="120" placeholder="e.g. Re-entering client details" required>
+        <label for="signalDetail">Context <span>Optional</span></label><textarea id="signalDetail" rows="3" maxlength="500" placeholder="What was the impact? Where did the work show up?"></textarea>
+        <div class="form-row"><div><label for="signalCategory">Type of friction</label><select id="signalCategory"><option>Rework</option><option>Handoff gap</option><option>Manual workaround</option><option>Waiting / blocker</option><option>Knowledge gap</option></select></div><div><label for="signalHours">Hours per week</label><input id="signalHours" type="number" min="0" max="100" step="0.25" value="0.5" required></div></div>
+        <div class="modal-actions"><button type="button" class="secondary-button" id="cancelModal">Cancel</button><button class="primary-button" id="submitSignal" type="submit">Add signal →</button></div>
       </form>
     </section>
   </div>
+  <div class="modal-backdrop install-modal" id="installModal" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="installTitle"><div class="modal-head"><div><h2 id="installTitle">Install OpsSignal</h2><p>Open it from your home screen like an app.</p></div><button type="button" class="close-button" id="closeInstall" aria-label="Close installation instructions">×</button></div><div id="installInstructions"></div><button type="button" class="primary-button" id="doneInstall">Got it</button></section></div>
+  <div class="modal-backdrop" id="connectionScreen" hidden><section class="modal" role="alert"><h2>Unable to connect</h2><p>OpsSignal needs an internet connection to open your private workspace. No account data was changed.</p><button class="primary-button" id="retryConnection" type="button">Try again</button></section></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js"></script>
+  <script src="/app.js?v=2"></script>
+  <script src="/pwa.js?v=2"></script>
 </body>
 </html>

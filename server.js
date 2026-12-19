@@ -393,7 +393,12 @@ app.patch("/api/signals/:id", requireDatabase, requireAuth, async (req, res, nex
   } catch (error) { next(error); }
 });
 
-app.use(express.static(path.join(__dirname, "public"), { index: "index.html", maxAge: production ? "1h" : 0 }));
+app.use(express.static(path.join(__dirname, "public"), {
+  index: "index.html", maxAge: production ? "1h" : 0,
+  setHeaders(res, file) {
+    if (file.endsWith(".html") || file.endsWith("sw.js") || file.endsWith(".webmanifest")) res.setHeader("Cache-Control", "no-cache");
+  }
+}));
 app.use((req, res) => res.status(404).json({ error: "Not found." }));
 app.use((error, req, res, next) => {
   console.error("Request failed:", error.message);

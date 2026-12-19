@@ -19,7 +19,7 @@ OpsSignal is an operational clarity workspace for teams. It helps people capture
 - Health endpoint at `/health`
 
 ## Local demo
-Without `DATABASE_URL`, the app runs in browser-local demo mode:
+Without `DATABASE_URL`, use the explicit browser-local demo on the welcome screen:
 ```powershell
 npm install
 npm start
@@ -33,6 +33,10 @@ Set these environment variables on the server:
 - `NODE_ENV=production`
 
 The server creates the required tables and index on startup. With a database configured, users register and sign in, and signals are stored per account in PostgreSQL. The browser switches to the account flow automatically.
+
+## Install as a web app
+
+Open OpsSignal over HTTPS. On iPhone, open in Safari, tap Share, then Add to Home Screen. On supported Android or desktop browsers, use the Install app button or browser menu. It opens in standalone mode. Account data requires a connection; offline navigation shows a recovery screen without caching private data. Demo data stays on the current browser.
 
 ## Deployment
 Designed for Railway. The app reads Railway's `PORT` and binds to `0.0.0.0`. Configure the database and session secret before enabling persistent accounts.
