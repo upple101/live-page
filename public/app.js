@@ -1,3 +1,39 @@
+// First-party usage counts only. No inputs, IP fields, full URLs, or cookies are sent.
+(() => {
+  const ENDPOINT = 'https://tool-usage-collector.brawnyloon4097.chatgpt.site/api/collect';
+  const noTrack = navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.msDoNotTrack === '1';
+  const q = new URLSearchParams(location.search);
+  if (noTrack || q.get('analytics') === 'off' || location.hostname!=='opssignal-web-production.up.railway.app' || !crypto.getRandomValues) return;
+  const test = q.get('analytics_test') === '1';
+  const day = new Date().toISOString().slice(0,10);
+  let session, source;
+  function referral() {
+    if (test) return 'test';
+    const utm=(q.get('utm_source')||'').toLowerCase();
+    if (['youtube','tiktok'].includes(utm)) return utm;
+    if (!document.referrer) return 'direct';
+    try {
+      const h=new URL(document.referrer).hostname.toLowerCase();
+      if (h==='youtu.be'||h==='youtube.com'||h.endsWith('.youtube.com'))return 'youtube';
+      if(h==='tiktok.com'||h.endsWith('.tiktok.com'))return 'tiktok';
+      return h===location.hostname?'direct':'other';
+    }catch{return 'direct'}
+  }
+  const key='anonymous_usage_session_v1'+(test?'_test':'');
+  try{const old=JSON.parse(sessionStorage.getItem(key)||'null');if(old?.day===day&&/^[a-f0-9]{32}$/.test(old.sid)){session=old.sid;source=old.source;}}catch{}
+  if(!session){session=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');source=referral();try{sessionStorage.setItem(key,JSON.stringify({day,sid:session,source}));}catch{}}
+  const sent=new Set();
+  function track(kind){
+    if(!['visit','use','complete'].includes(kind)||sent.has(kind))return;
+    sent.add(kind);
+    fetch(ENDPOINT,{method:'POST',mode:'cors',credentials:'omit',headers:{'Content-Type':'text/plain'},body:JSON.stringify({sid:session,kind,source}),keepalive:true,referrerPolicy:'no-referrer'}).then(r=>{if(!r.ok)sent.delete(kind)}).catch(()=>sent.delete(kind));
+  }
+  window.toolAnalytics=Object.freeze({track});
+  // Count only when the page becomes visible, not a background prefetch.
+  if(document.visibilityState==='visible')track('visit');
+  else document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')track('visit')});
+})();
+
 const KEY = "opssignal.v1";
 const seed = [
   {id:"s1",title:"Client details are being entered in two places",detail:"The intake form and project tracker ask for the same information. The second entry is easy to miss.",category:"Rework",hours:1.5,status:"open",date:"Today"},
@@ -46,6 +82,7 @@ function screen(id){["loadingScreen","welcome","workspace","connectionScreen"].f
 function welcome(isRegister=true){mode="welcome";currentUser=null;signals=[];$("authForm").reset();authMode(isRegister);screen("welcome");window.scrollTo(0,0);}
 function connectionError(){mode="loading";signals=[];currentUser=null;screen("connectionScreen");}
 function workspace(){
+  window.toolAnalytics?.track('use');
   const name=currentUser?currentUser.displayName:"Demo workspace";
   const initial=(name||"O").trim().charAt(0).toUpperCase()||"O";
   $("workspaceName").textContent=name;
@@ -155,7 +192,7 @@ $("signalForm").addEventListener("submit",async e=>{
     if(mode==="remote"){const data=await api("/api/signals","POST",item);signals.unshift(data.signal);}
     else{signals.unshift({...item,id:"demo-"+Date.now()+"-"+Math.random().toString(36).slice(2),status:"open",date:"Today"});demoSave();}
     $("searchInput").value="";$("filterSelect").value="all";$("categoryFilter").value="all";$("sortSelect").value="recent";
-    render();closeCapture();notify("Signal captured.");
+    render();closeCapture();window.toolAnalytics?.track("complete");notify("Signal captured.");
   }catch(err){notify(err.message);}
   finally{$("submitSignal").disabled=false;}
 });
@@ -163,7 +200,7 @@ $("exportBtn").addEventListener("click",()=>{
   const cell=v=>{let str=String(v==null?"":v);if(/^[\s]*[=+\-@]/.test(str))str="'"+str;return '"'+str.replace(/"/g,'""')+'"';};
   const rows=[["Title","Context","Category","Hours per week","Status","Created"],...signals.map(s=>[s.title,s.detail,s.category,s.hours,statusNames[s.status]||s.status,s.date])];
   const url=URL.createObjectURL(new Blob([rows.map(r=>r.map(cell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
-  const a=document.createElement("a");a.href=url;a.download="opssignal-signals.csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const a=document.createElement("a");a.href=url;a.download="opssignal-signals.csv";document.body.appendChild(a);a.click();window.toolAnalytics?.track("complete");a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 document.querySelectorAll('.nav-item,.mobile-nav a').forEach(a=>a.addEventListener("click",()=>{
   const href=a.getAttribute("href");
@@ -171,4 +208,6 @@ document.querySelectorAll('.nav-item,.mobile-nav a').forEach(a=>a.addEventListen
 }));
 window.addEventListener("offline",()=>{if(mode==="remote"){$("savedLabel").textContent="● Offline";notify("You're offline. Connect to save updates.");}});
 window.addEventListener("online",()=>{if(mode==="remote")$("savedLabel").textContent="● Connected";});
+document.querySelector(".auth-foot")?.append(document.createTextNode(" Anonymous usage counts only; account and signal contents are not sent to analytics. Do Not Track and Global Privacy Control are respected."));
+const usageNotice=document.createElement("span");usageNotice.textContent="Anonymous usage counts only";document.querySelector("#workspace footer")?.append(usageNotice);
 boot();
